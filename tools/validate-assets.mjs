@@ -28,6 +28,11 @@ import {
   extractTiltState,
   computeBrushStampGeometry,
 } from '../js/pressure-canvas.js';
+import {
+  BLOCK_POSE_PRESETS,
+  renderBlockMannequinSvg,
+} from '../js/block-mannequin-widget.js';
+import { CURATED_3D_MODELS } from '../js/pose-3d-helper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -146,8 +151,8 @@ check(
 
 const declaredPlates = getAllDeclaredPlatePaths();
 check(
-  'All 41 assets/refs WebPs declared in asset manifest',
-  declaredPlates.length === 41,
+  'All 42 assets/refs WebPs declared in asset manifest',
+  declaredPlates.length === 42,
   `count=${declaredPlates.length}`
 );
 
@@ -253,6 +258,7 @@ const emojiScanFiles = [
   'js/app.js',
   'js/icons.js',
   'js/diagram-renderer.js',
+  'js/block-mannequin-widget.js',
   'js/journal.js',
   'js/pose-3d-helper.js',
   'js/pressure-canvas.js',
@@ -285,6 +291,11 @@ check(
   'sw.js caches ./js/icons.js',
   swAssetSet.has('./js/icons.js'),
   'Missing ./js/icons.js in sw.js APP_ASSETS'
+);
+check(
+  'sw.js caches ./js/block-mannequin-widget.js',
+  swAssetSet.has('./js/block-mannequin-widget.js'),
+  'Missing ./js/block-mannequin-widget.js in sw.js APP_ASSETS'
 );
 
 // 7. iPad Apple Pencil Pressure Calibration, Tilt & Brush Geometry Unit Tests
@@ -334,6 +345,45 @@ check(
   'Marker chisel dynamically aligns rotation to pen azimuth when tilted',
   geomMarker.isElliptical && geomMarker.rx > geomMarker.ry * 1.5 && Math.abs(geomMarker.angle - 1.1) < 0.001,
   `ratio=${(geomMarker.rx / geomMarker.ry).toFixed(2)}x, angle=${geomMarker.angle.toFixed(2)}`
+);
+
+// 8. Phase 4 Figure Block-Out Ordering, Offline 3D Widget & Curated Sketchfab UIDs
+const figLessons = LESSONS.filter((l) => l.track === 'figure');
+check(
+  'Figure track starts with figure-3 (order 1), then figure-1 (2), figure-2 (3), sequentially 1..8',
+  figLessons.length === 8 &&
+    figLessons[0].id === 'figure-3' &&
+    figLessons[1].id === 'figure-1' &&
+    figLessons[2].id === 'figure-2' &&
+    figLessons.every((l, idx) => l.order === idx + 1),
+  figLessons.map((l) => `${l.order}:${l.id}`).join(', ')
+);
+
+for (const preset of BLOCK_POSE_PRESETS) {
+  assertCleanSvg(`Block widget stage SVG (${preset.id})`, renderBlockMannequinSvg(preset.state));
+  assertCleanSvg(
+    `Block widget template SVG (${preset.id})`,
+    renderBlockMannequinSvg(preset.state, { width: 1200, height: 900, forCanvasTemplate: true })
+  );
+}
+assertCleanSvg(
+  'Block widget back view SVG (yaw=155)',
+  renderBlockMannequinSvg({ yaw: 155, pitch: 12, chestRoll: -10, twist: 20, showLimbs: true, showXray: true })
+);
+
+const blockCuratedIds = [
+  'box-skeleton-male',
+  'planar-male-body',
+  'planar-female-body',
+  'artist-mannequin-grid',
+  'lowpoly-box-male',
+];
+check(
+  'Curated 3D block/planar models carry valid 32-hex Sketchfab UIDs',
+  blockCuratedIds.every((id) => {
+    const m = CURATED_3D_MODELS.find((item) => item.id === id);
+    return Boolean(m && /^[0-9a-f]{32}$/i.test(m.uid));
+  })
 );
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

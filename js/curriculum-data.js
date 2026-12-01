@@ -37,7 +37,7 @@ export const TRACKS = [
     badge: '阶段二 · 动态比例与结构',
     color: '#f59e0b',
     iconName: 'figure',
-    description: '动作线重心、头身比例、胸胯扭转、手足块面与全身肌群穿插。'
+    description: '三大体块起手、动作线重心、头身比例、手足块面与肌群穿插。'
   }
 ];
 

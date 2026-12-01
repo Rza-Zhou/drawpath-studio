@@ -136,7 +136,7 @@ export function renderLessonDiagramHTML(spec, { customDiagramUrl = '', fallbackS
     })
     .join('');
 
-  return `
+  const multiDeckHtml = `
     <div class="diagram-deck diagram-deck-multi" data-source-type="${escapeHtml(spec.sourceType || 'studio-ref')}">
       ${creditTipHtml ? `<div class="diagram-deck-bar">${creditTipHtml}</div>` : ''}
       <div class="diagram-panels-grid diagram-cols-${cols}">
@@ -144,4 +144,59 @@ export function renderLessonDiagramHTML(spec, { customDiagramUrl = '', fallbackS
       </div>
     </div>
   `;
+
+  if (spec.interactiveMode === 'block-studio') {
+    const models = Array.isArray(spec.sketchfabModels) ? spec.sketchfabModels : [];
+    const firstModel = models[0] || { id: 'box-skeleton-male', label: '盒框骨骼', uid: '235e81373e37431bb915d1ce9f6dc6ea' };
+    const modelPillsHtml = models
+      .map(
+        (m, idx) => `
+          <button
+            type="button"
+            class="diagram-variant-btn ${idx === 0 ? 'active' : ''}"
+            data-model-uid="${escapeHtml(m.uid)}"
+            data-model-preset="${escapeHtml(m.id)}"
+            data-model-label="${escapeHtml(m.label)}"
+          >${escapeHtml(m.label)}</button>
+        `
+      )
+      .join('');
+
+    return `
+      <div class="block-studio-tabs" data-block-studio="true">
+        <div class="block-studio-tablist" role="tablist" aria-label="体块视图切换">
+          <button type="button" role="tab" id="block-tab-widget" class="block-studio-tab" aria-selected="true" tabindex="0" data-block-deck-tab="widget">${icon('cube')}<span>3D 积木盒</span></button>
+          <button type="button" role="tab" id="block-tab-3d" class="block-studio-tab" aria-selected="false" tabindex="-1" data-block-deck-tab="3d">${icon('globe')}<span>3D 切面模型</span></button>
+          <button type="button" role="tab" id="block-tab-plates" class="block-studio-tab" aria-selected="false" tabindex="-1" data-block-deck-tab="plates">${icon('layers')}<span>白模对照</span></button>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="block-tab-widget" class="block-studio-panel" data-block-deck-panel="widget">
+          <div class="block-widget-host" data-block-widget-host="true"></div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="block-tab-3d" class="block-studio-panel" data-block-deck-panel="3d" hidden>
+          <div class="block-inline-3d-bar">
+            <div class="diagram-variant-pills" role="group" aria-label="切换 3D 切面人体模型">
+              ${modelPillsHtml}
+            </div>
+            <div class="block-inline-3d-actions">
+              ${infoTip(
+                'block-3d-tip',
+                '查看 3D 切面模型提示',
+                '在线 360° 旋转观察块面转折；截屏后回画板 Ctrl+V 即可贴入参考窗。'
+              )}
+              <button type="button" class="btn btn-sm" data-open-modal-uid="${escapeHtml(firstModel.uid)}" data-open-modal-preset="${escapeHtml(firstModel.id)}">${icon('zoom-in')}<span>大图舱</span></button>
+            </div>
+          </div>
+          <div class="block-inline-3d-stage" data-inline-stage="true" data-default-uid="${escapeHtml(firstModel.uid)}" data-default-label="${escapeHtml(firstModel.label)}"></div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby="block-tab-plates" class="block-studio-panel" data-block-deck-panel="plates" hidden>
+          ${multiDeckHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  return multiDeckHtml;
 }

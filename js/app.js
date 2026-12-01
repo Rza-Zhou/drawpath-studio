@@ -18,6 +18,7 @@ import {
   getTemplateSpec,
 } from './curriculum-data.js';
 import { renderLessonDiagramHTML } from './diagram-renderer.js';
+import { mountBlockMannequinWidget } from './block-mannequin-widget.js';
 import { icon, infoTip } from './icons.js';
 import { PressureCanvasStudio } from './pressure-canvas.js';
 import {
@@ -1348,6 +1349,9 @@ class DrawPathApp {
     const step = [1, 2, 3].includes(this.currentLessonStep) ? this.currentLessonStep : 1;
     const customDiagramUrl = this.customAssets?.[`diagram:${lesson.id}`] || '';
     const tplKeyId = lesson.templateId || lesson.id;
+
+    this._activeBlockWidget?.destroy?.();
+    this._activeBlockWidget = null;
     const customTemplateUrl = this.customAssets?.[`template:${tplKeyId}`] || '';
 
     const variants = Array.isArray(lesson.variants) && lesson.variants.length > 0 ? lesson.variants : null;
@@ -1597,10 +1601,131 @@ class DrawPathApp {
       </section>
     `;
 
+    this._mountLessonBlockStudio(container, lesson, diagramSpec, customDiagramUrl);
     this._initInfoTips(container);
     if (step === 2) {
       this._renderVideoPlayerStage(lesson.id);
     }
+  }
+
+  _mountLessonBlockStudio(container, lesson, spec, customDiagramUrl) {
+    if (customDiagramUrl || spec?.interactiveMode !== 'block-studio') return;
+    const root = container.querySelector('[data-block-studio]');
+    if (!root) return;
+
+    const widgetHost = root.querySelector('[data-block-widget-host]');
+    if (widgetHost) {
+      this._activeBlockWidget = mountBlockMannequinWidget(widgetHost, {
+        onSendToCanvas: async (svgDataUrl, label) => {
+          if (!this.studio) return;
+          const tplSelect = document.getElementById('canvas-template-select');
+          if (tplSelect) tplSelect.value = '';
+          this.isRedlineOverlay = false;
+          this.redlineContext = null;
+          this._setPinboardTemplateState(false);
+
+          const opSlider = document.getElementById('template-opacity-slider');
+          const opLabel = document.getElementById('template-opacity-label');
+          let opacity = Number(opSlider?.value ?? 45);
+          if (opacity === 0 || opacity === 100) {
+            opacity = 45;
+            if (opSlider) opSlider.value = '45';
+            if (opLabel) opLabel.textContent = '45%';
+          }
+
+          this.studio.setActiveLayer('draft');
+          this.studio.setBrush('pencil');
+          this._setActiveLayerButton('draft');
+          this._setActiveBrushButton('pencil');
+          await this.studio.loadTemplateSVG(svgDataUrl, opacity);
+          this.activePracticeLessonId = lesson.id;
+          this.activeChallengeContext = null;
+
+          if (!this.isSplitMode) {
+            this.switchView('canvas');
+          }
+          this.showToast(`已将「${label}」垫入画板当底图`, 'success');
+        },
+      });
+    }
+
+    const tabs = Array.from(root.querySelectorAll('[data-block-deck-tab]'));
+    const panels = Array.from(root.querySelectorAll('[data-block-deck-panel]'));
+    const stage3d = root.querySelector('[data-inline-stage]');
+    const modalBtn = root.querySelector('[data-open-modal-uid]');
+    let loaded3dUid = '';
+
+    const renderInline3D = (uid, title) => {
+      if (!stage3d || !uid || loaded3dUid === uid) return;
+      loaded3dUid = uid;
+      const embedUrl = buildSketchfabEmbedUrl(uid);
+      stage3d.innerHTML = embedUrl
+        ? `<div class="block-inline-3d-frame"><iframe src="${escapeHtml(embedUrl)}" title="${escapeHtml(title || '3D 切面人体参考')}" loading="lazy" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe></div>`
+        : '';
+    };
+
+    const activateTab = (tabId) => {
+      tabs.forEach((tab) => {
+        const isMatch = tab.dataset.blockDeckTab === tabId;
+        tab.setAttribute('aria-selected', String(isMatch));
+        tab.setAttribute('tabindex', isMatch ? '0' : '-1');
+        if (isMatch) {
+          tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        }
+      });
+      panels.forEach((panel) => {
+        panel.hidden = panel.dataset.blockDeckPanel !== tabId;
+      });
+      if (tabId === '3d' && stage3d && !loaded3dUid) {
+        const activeBtn = root.querySelector('[data-model-uid].active');
+        const uid = activeBtn?.dataset.modelUid || stage3d.dataset.defaultUid || '';
+        const label = activeBtn?.dataset.modelLabel || stage3d.dataset.defaultLabel || '';
+        renderInline3D(uid, label);
+      }
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => activateTab(tab.dataset.blockDeckTab));
+      tab.addEventListener('keydown', (e) => {
+        let targetIdx = null;
+        if (e.key === 'ArrowRight') targetIdx = (idx + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') targetIdx = 0;
+        else if (e.key === 'End') targetIdx = tabs.length - 1;
+        else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activateTab(tab.dataset.blockDeckTab);
+          return;
+        }
+        if (targetIdx !== null) {
+          e.preventDefault();
+          tabs.forEach((t, ti) => t.setAttribute('tabindex', ti === targetIdx ? '0' : '-1'));
+          tabs[targetIdx].focus();
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-model-uid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.modelUid || '';
+        const presetId = btn.dataset.modelPreset || '';
+        const label = btn.dataset.modelLabel || '';
+        root.querySelectorAll('[data-model-uid]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        if (modalBtn) {
+          modalBtn.dataset.openModalUid = uid;
+          modalBtn.dataset.openModalPreset = presetId;
+        }
+        renderInline3D(uid, label);
+      });
+    });
+
+    modalBtn?.addEventListener('click', () => {
+      const uid = modalBtn.dataset.openModalUid || '';
+      const presetId = modalBtn.dataset.openModalPreset || 'box-skeleton-male';
+      this.open3DStudioModal(presetId, uid);
+    });
   }
 
   _getLessonPlayableVideos(lessonId) {
@@ -2624,7 +2749,7 @@ class DrawPathApp {
     }
   }
 
-  async open3DStudioModal(presetId = 'zeraora-kemono', explicitUid = '') {
+  async open3DStudioModal(presetId = 'box-skeleton-male', explicitUid = '') {
     const dialog = document.getElementById('dialog-3d-studio');
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
@@ -2704,20 +2829,21 @@ class DrawPathApp {
 
     this.activeModal3DPresetId = preset.id;
     const cleanExplicitUid = parseSketchfabUid(explicitUid);
+    const resolvedUid = cleanExplicitUid || parseSketchfabUid(preset.uid) || '';
     const cachedResults = this.lesson3DCandidatesCache[preset.id];
     const hasCachedResults = Array.isArray(cachedResults) && cachedResults.length > 0;
 
     const searchInput = document.getElementById('pose3d-search-input');
     if (searchInput) searchInput.value = preset.searchQuery;
 
-    if (cleanExplicitUid) {
-      this.activeModal3DUid = cleanExplicitUid;
+    if (resolvedUid) {
+      this.activeModal3DUid = resolvedUid;
       this.modal3DCandidates = hasCachedResults ? cachedResults : [];
-      const matched = this.modal3DCandidates.find((c) => c.uid === cleanExplicitUid);
+      const matched = this.modal3DCandidates.find((c) => c.uid === resolvedUid);
       this._render3DModalPresetPills();
       this._render3DModalCandidates();
-      this._render3DModalIframe(cleanExplicitUid, matched?.name || preset.title, preset.tip);
-      if (hasCachedResults) {
+      this._render3DModalIframe(resolvedUid, matched?.name || preset.title, preset.tip);
+      if (cleanExplicitUid || parseSketchfabUid(preset.uid) || hasCachedResults) {
         this._modal3DSeq = (this._modal3DSeq || 0) + 1;
         return;
       }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drawpath-studio-v13';
+const CACHE_NAME = 'drawpath-studio-v14';
 
 const APP_ASSETS = [
   './',
@@ -30,6 +30,7 @@ const APP_ASSETS = [
   './assets/refs/figure/fig2-standing-side-clay.webp',
   './assets/refs/figure/fig2-standing-front-line.webp',
   './assets/refs/figure/fig3-twist-diag-clay.webp',
+  './assets/refs/figure/fig3-hip-tilt-blocks.webp',
   './assets/refs/figure/fig3-hip-tilt-clay.webp',
   './assets/refs/figure/fig3-hip-tilt-line.webp',
   './assets/refs/figure/fig4-foreshorten-above-clay.webp',
@@ -50,6 +51,7 @@ const APP_ASSETS = [
   './js/app.js',
   './js/icons.js',
   './js/diagram-renderer.js',
+  './js/block-mannequin-widget.js',
   './js/pose-3d-helper.js',
   './js/curriculum-data.js',
   './js/generators/math-3d.js',
