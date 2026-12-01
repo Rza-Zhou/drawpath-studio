@@ -3810,6 +3810,22 @@ dialog.dialog-lightbox {
   background: #e11d48;
 }
 
+.block-key-chip .dot-light {
+  background: #d97706;
+}
+
+.block-key-chip .dot-shadow {
+  background: #1e293b;
+}
+
+.block-key-chip .dot-hl {
+  background: #d97706;
+}
+
+.block-key-chip .dot-accent {
+  background: #059669;
+}
+
 .block-widget-angle-pill {
   position: absolute;
   right: 0.65rem;

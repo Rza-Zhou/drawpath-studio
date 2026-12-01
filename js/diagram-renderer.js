@@ -145,9 +145,12 @@ export function renderLessonDiagramHTML(spec, { customDiagramUrl = '', fallbackS
     </div>
   `;
 
-  if (spec.interactiveMode === 'block-studio') {
-    const models = Array.isArray(spec.sketchfabModels) ? spec.sketchfabModels : [];
-    const firstModel = models[0] || { id: 'box-skeleton-male', label: '盒框骨骼', uid: '235e81373e37431bb915d1ce9f6dc6ea' };
+  if (spec.studioDeck?.widgetId) {
+    const deck = spec.studioDeck;
+    const lessonKey = String(spec.lessonId || 'deck').replace(/[^a-z0-9_-]/gi, '-');
+    const models = Array.isArray(deck.sketchfabModels) ? deck.sketchfabModels : [];
+    const hasSketchfab = models.length > 0;
+    const firstModel = models[0] || null;
     const modelPillsHtml = models
       .map(
         (m, idx) => `
@@ -162,26 +165,33 @@ export function renderLessonDiagramHTML(spec, { customDiagramUrl = '', fallbackS
       )
       .join('');
 
+    const widgetTabId = `studio-tab-${lessonKey}-widget`;
+    const model3dTabId = `studio-tab-${lessonKey}-3d`;
+    const platesTabId = `studio-tab-${lessonKey}-plates`;
+
     return `
-      <div class="block-studio-tabs" data-block-studio="true">
-        <div class="block-studio-tablist" role="tablist" aria-label="体块视图切换">
-          <button type="button" role="tab" id="block-tab-widget" class="block-studio-tab" aria-selected="true" tabindex="0" data-block-deck-tab="widget">${icon('cube')}<span>3D 积木盒</span></button>
-          <button type="button" role="tab" id="block-tab-3d" class="block-studio-tab" aria-selected="false" tabindex="-1" data-block-deck-tab="3d">${icon('globe')}<span>3D 切面模型</span></button>
-          <button type="button" role="tab" id="block-tab-plates" class="block-studio-tab" aria-selected="false" tabindex="-1" data-block-deck-tab="plates">${icon('layers')}<span>白模对照</span></button>
+      <div class="block-studio-tabs" data-studio-deck="${escapeHtml(deck.widgetId)}">
+        <div class="block-studio-tablist" role="tablist" aria-label="视图切换">
+          <button type="button" role="tab" id="${escapeHtml(widgetTabId)}" class="block-studio-tab" aria-selected="true" tabindex="0" data-block-deck-tab="widget">${icon(deck.widgetTabIcon || 'cube')}<span>${escapeHtml(deck.widgetTabLabel || '3D 交互模型')}</span></button>
+          ${hasSketchfab ? `<button type="button" role="tab" id="${escapeHtml(model3dTabId)}" class="block-studio-tab" aria-selected="false" tabindex="-1" data-block-deck-tab="3d">${icon('globe')}<span>3D 切面模型</span></button>` : ''}
+          <button type="button" role="tab" id="${escapeHtml(platesTabId)}" class="block-studio-tab" aria-selected="false" tabindex="-1" data-block-deck-tab="plates">${icon('layers')}<span>${escapeHtml(deck.platesTabLabel || '对照图解')}</span></button>
         </div>
 
-        <div role="tabpanel" aria-labelledby="block-tab-widget" class="block-studio-panel" data-block-deck-panel="widget">
+        <div role="tabpanel" aria-labelledby="${escapeHtml(widgetTabId)}" class="block-studio-panel" data-block-deck-panel="widget">
           <div class="block-widget-host" data-block-widget-host="true"></div>
         </div>
 
-        <div role="tabpanel" aria-labelledby="block-tab-3d" class="block-studio-panel" data-block-deck-panel="3d" hidden>
+        ${
+          hasSketchfab
+            ? `
+        <div role="tabpanel" aria-labelledby="${escapeHtml(model3dTabId)}" class="block-studio-panel" data-block-deck-panel="3d" hidden>
           <div class="block-inline-3d-bar">
             <div class="diagram-variant-pills" role="group" aria-label="切换 3D 切面人体模型">
               ${modelPillsHtml}
             </div>
             <div class="block-inline-3d-actions">
               ${infoTip(
-                'block-3d-tip',
+                `studio-3d-tip-${lessonKey}`,
                 '查看 3D 切面模型提示',
                 '在线 360° 旋转观察块面转折；截屏后回画板 Ctrl+V 即可贴入参考窗。'
               )}
@@ -189,9 +199,11 @@ export function renderLessonDiagramHTML(spec, { customDiagramUrl = '', fallbackS
             </div>
           </div>
           <div class="block-inline-3d-stage" data-inline-stage="true" data-default-uid="${escapeHtml(firstModel.uid)}" data-default-label="${escapeHtml(firstModel.label)}"></div>
-        </div>
+        </div>`
+            : ''
+        }
 
-        <div role="tabpanel" aria-labelledby="block-tab-plates" class="block-studio-panel" data-block-deck-panel="plates" hidden>
+        <div role="tabpanel" aria-labelledby="${escapeHtml(platesTabId)}" class="block-studio-panel" data-block-deck-panel="plates" hidden>
           ${multiDeckHtml}
         </div>
       </div>

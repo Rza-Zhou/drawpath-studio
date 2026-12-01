@@ -32,6 +32,10 @@ import {
   BLOCK_POSE_PRESETS,
   renderBlockMannequinSvg,
 } from '../js/block-mannequin-widget.js';
+import {
+  getAllRegistered3DWidgets,
+  get3DWidgetDef,
+} from '../js/widgets-3d/registry.js';
 import { CURATED_3D_MODELS } from '../js/pose-3d-helper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -259,6 +263,12 @@ const emojiScanFiles = [
   'js/icons.js',
   'js/diagram-renderer.js',
   'js/block-mannequin-widget.js',
+  'js/widgets-3d/studio-shell.js',
+  'js/widgets-3d/core-forms-widget.js',
+  'js/widgets-3d/perspective-box-widget.js',
+  'js/widgets-3d/lighting-sphere-widget.js',
+  'js/widgets-3d/limbs-foot-widgets.js',
+  'js/widgets-3d/registry.js',
   'js/journal.js',
   'js/pose-3d-helper.js',
   'js/pressure-canvas.js',
@@ -297,6 +307,16 @@ check(
   swAssetSet.has('./js/block-mannequin-widget.js'),
   'Missing ./js/block-mannequin-widget.js in sw.js APP_ASSETS'
 );
+for (const wRel of [
+  './js/widgets-3d/studio-shell.js',
+  './js/widgets-3d/core-forms-widget.js',
+  './js/widgets-3d/perspective-box-widget.js',
+  './js/widgets-3d/lighting-sphere-widget.js',
+  './js/widgets-3d/limbs-foot-widgets.js',
+  './js/widgets-3d/registry.js',
+]) {
+  check(`sw.js caches ${wRel}`, swAssetSet.has(wRel), `Missing ${wRel} in sw.js APP_ASSETS`);
+}
 
 // 7. iPad Apple Pencil Pressure Calibration, Tilt & Brush Geometry Unit Tests
 const pLight = calibratePenPressure(0.15, 'normal');
@@ -385,6 +405,34 @@ check(
     return Boolean(m && /^[0-9a-f]{32}$/i.test(m.uid));
   })
 );
+
+// 9. Phase 5 Batch A Interactive 3D Widgets Coverage
+const batchALessonExpectations = [
+  ['core-4', 'core-forms'],
+  ['core-5', 'core-perspective'],
+  ['core-7', 'core-lighting'],
+  ['figure-3', 'figure-blocks'],
+  ['figure-4', 'figure-limbs'],
+  ['figure-6', 'figure-foot'],
+];
+for (const [lessonId, expectedWidgetId] of batchALessonExpectations) {
+  const spec = getLessonDiagramSpec(lessonId);
+  check(
+    `Lesson ${lessonId} binds registered 3D widget (${expectedWidgetId})`,
+    spec?.studioDeck?.widgetId === expectedWidgetId && Boolean(get3DWidgetDef(expectedWidgetId))
+  );
+}
+
+for (const wDef of getAllRegistered3DWidgets()) {
+  check(`Registered 3D widget ${wDef.id} has 4 presets`, Array.isArray(wDef.presets) && wDef.presets.length === 4);
+  for (const preset of wDef.presets || []) {
+    assertCleanSvg(`Widget ${wDef.id} stage SVG (${preset.id})`, wDef.renderSvg(preset.state, { width: 560, height: 440 }));
+    assertCleanSvg(
+      `Widget ${wDef.id} 1200x900 canvas template SVG (${preset.id})`,
+      wDef.renderSvg(preset.state, { width: 1200, height: 900, forCanvasTemplate: true })
+    );
+  }
+}
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
 process.exit(failed > 0 ? 1 : 0);

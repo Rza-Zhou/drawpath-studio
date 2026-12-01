@@ -18,7 +18,7 @@ import {
   scale3,
   fmt,
 } from './generators/math-3d.js';
-import { icon, infoTip } from './icons.js';
+import { mountInteractive3DShell, clamp, wrapYaw } from './widgets-3d/studio-shell.js';
 
 export const BLOCK_POSE_PRESETS = [
   {
@@ -51,16 +51,6 @@ const PALETTES = {
   pelvis: { front: '#ffe4e6', side: '#fda4af', cap: '#fff1f2', stroke: '#be123c', accent: '#e11d48' },
   limb: { fill: '#e2e8f0', cap: '#f1f5f9', stroke: '#475569', ring: '#0284c7' },
 };
-
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
-}
-
-function wrapYaw(deg) {
-  let a = ((deg + 180) % 360 + 360) % 360 - 180;
-  if (a === -180) a = 180;
-  return a;
-}
 
 function createTaperedWedgeBox(wTop, dTop, wBot, dBot, h) {
   const hh = h / 2;
@@ -480,239 +470,36 @@ export function renderBlockMannequinSvg(rawState = {}, options = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" class="block-mannequin-svg" role="img" aria-label="交互式人体三大体块3D积木盒">${bgRect}${groundSvg}${renderQueue.map((item) => item.svg).join('')}</svg>`;
 }
 
+export const BLOCK_MANNEQUIN_WIDGET_DEF = {
+  id: 'figure-blocks',
+  title: '人体三大体块',
+  ariaLabel: '3D积木人偶舞台，可拖拽360度旋转',
+  helpText: '拖动画面可 360° 旋转视角（浅色为正面、深色为侧面）；用右侧滑杆拧出肩胯反倾后，点击「垫入画板当底图」即可直接临摹。',
+  legend: [
+    { dotClass: 'dot-head', label: '头' },
+    { dotClass: 'dot-chest', label: '胸腔' },
+    { dotClass: 'dot-pelvis', label: '骨盆' },
+  ],
+  presets: BLOCK_POSE_PRESETS,
+  defaultPresetId: BLOCK_POSE_PRESETS[2].id,
+  sliders: [
+    { key: 'chestRoll', label: '胸倾', min: -22, max: 22, step: 1, unit: '°' },
+    { key: 'twist', label: '扭转', min: -45, max: 45, step: 1, unit: '°' },
+    { key: 'pitch', label: '俯仰', min: -45, max: 55, step: 1, unit: '°' },
+  ],
+  toggles: [
+    { key: 'showLimbs', label: '四肢' },
+    { key: 'showXray', label: '透视线' },
+  ],
+  formatAngleHud: (state) => `水平 ${Math.round(state.yaw)}° · 俯仰 ${Math.round(state.pitch)}°`,
+  formatExportLabel: (state, presetLabel) =>
+    presetLabel || `3D体块 (${Math.round(state.yaw)}°/${Math.round(state.pitch)}°)`,
+  renderSvg: renderBlockMannequinSvg,
+};
+
 /**
  * Mounts the interactive offline 3D Block Mannequin Widget into `container`.
  */
-export function mountBlockMannequinWidget(container, { onSendToCanvas } = {}) {
-  if (!container) return { destroy() {} };
-
-  const state = { ...DEFAULT_STATE };
-  let activePresetId = BLOCK_POSE_PRESETS[2].id;
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
-
-  container.innerHTML = `
-    <div class="block-widget-layout">
-      <div class="block-widget-stage-col">
-        <div class="block-widget-stage" data-block-stage="true" tabindex="0" aria-label="3D积木人偶舞台，可拖拽360度旋转">
-          <div class="block-widget-svg-mount" data-block-svg-mount="true"></div>
-          <div class="block-widget-hud-top">
-            <div class="block-color-key">
-              <span class="block-key-chip"><i class="dot-head"></i>头</span>
-              <span class="block-key-chip"><i class="dot-chest"></i>胸腔</span>
-              <span class="block-key-chip"><i class="dot-pelvis"></i>骨盆</span>
-            </div>
-            ${infoTip(
-              'block-widget-help',
-              '查看积木盒操作说明',
-              '拖动画面可 360° 旋转视角（浅色为正面、深色为侧面）；用右侧滑杆拧出肩胯反倾后，点击「垫入画板当底图」即可直接临摹。'
-            )}
-          </div>
-          <div class="block-widget-angle-pill" data-block-angle-readout="true"></div>
-        </div>
-      </div>
-
-      <div class="block-widget-controls-col">
-        <div class="block-widget-presets" role="group" aria-label="常用体块视角预设">
-          ${BLOCK_POSE_PRESETS.map(
-            (p) =>
-              `<button type="button" class="block-preset-btn ${p.id === activePresetId ? 'active' : ''}" data-block-preset="${p.id}">${p.label}</button>`
-          ).join('')}
-        </div>
-
-        <div class="block-sliders-stack">
-          <label class="block-slider-row" for="block-slider-roll">
-            <span class="block-slider-name">胸倾</span>
-            <input id="block-slider-roll" type="range" min="-22" max="22" step="1" value="${state.chestRoll}">
-            <output for="block-slider-roll" data-out="chestRoll">${state.chestRoll}°</output>
-          </label>
-
-          <label class="block-slider-row" for="block-slider-twist">
-            <span class="block-slider-name">扭转</span>
-            <input id="block-slider-twist" type="range" min="-45" max="45" step="1" value="${state.twist}">
-            <output for="block-slider-twist" data-out="twist">${state.twist}°</output>
-          </label>
-
-          <label class="block-slider-row" for="block-slider-pitch">
-            <span class="block-slider-name">俯仰</span>
-            <input id="block-slider-pitch" type="range" min="-45" max="55" step="1" value="${state.pitch}">
-            <output for="block-slider-pitch" data-out="pitch">${state.pitch}°</output>
-          </label>
-        </div>
-
-        <div class="block-toggles-row">
-          <label class="checkbox-pill">
-            <input type="checkbox" id="block-toggle-limbs" ${state.showLimbs ? 'checked' : ''}>
-            <span>四肢</span>
-          </label>
-          <label class="checkbox-pill">
-            <input type="checkbox" id="block-toggle-xray" ${state.showXray ? 'checked' : ''}>
-            <span>透视线</span>
-          </label>
-          <button type="button" class="btn btn-ghost btn-sm" data-block-reset="true" title="重置视角">${icon('rotate')}<span>重置</span></button>
-        </div>
-
-        <button type="button" class="btn btn-primary block-send-btn" data-block-send-canvas="true">
-          ${icon('pen-tool')}<span>垫入画板当底图</span>
-        </button>
-      </div>
-    </div>
-  `;
-
-  const stage = container.querySelector('[data-block-stage]');
-  const svgMount = container.querySelector('[data-block-svg-mount]');
-  const angleReadout = container.querySelector('[data-block-angle-readout]');
-  const rollInput = container.querySelector('#block-slider-roll');
-  const twistInput = container.querySelector('#block-slider-twist');
-  const pitchInput = container.querySelector('#block-slider-pitch');
-  const limbsInput = container.querySelector('#block-toggle-limbs');
-  const xrayInput = container.querySelector('#block-toggle-xray');
-
-  function syncUI() {
-    if (svgMount) {
-      svgMount.innerHTML = renderBlockMannequinSvg(state, { width: 560, height: 440 });
-    }
-    if (angleReadout) {
-      angleReadout.textContent = `水平 ${Math.round(state.yaw)}° · 俯仰 ${Math.round(state.pitch)}°`;
-    }
-    if (rollInput) rollInput.value = String(state.chestRoll);
-    if (twistInput) twistInput.value = String(state.twist);
-    if (pitchInput) pitchInput.value = String(state.pitch);
-    if (limbsInput) limbsInput.checked = state.showLimbs;
-    if (xrayInput) xrayInput.checked = state.showXray;
-
-    const outRoll = container.querySelector('[data-out="chestRoll"]');
-    const outTwist = container.querySelector('[data-out="twist"]');
-    const outPitch = container.querySelector('[data-out="pitch"]');
-    if (outRoll) outRoll.textContent = `${state.chestRoll}°`;
-    if (outTwist) outTwist.textContent = `${state.twist}°`;
-    if (outPitch) outPitch.textContent = `${state.pitch}°`;
-
-    container.querySelectorAll('[data-block-preset]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.blockPreset === activePresetId);
-    });
-  }
-
-  function applyPreset(presetId) {
-    const preset = BLOCK_POSE_PRESETS.find((p) => p.id === presetId) || BLOCK_POSE_PRESETS[0];
-    Object.assign(state, preset.state);
-    activePresetId = preset.id;
-    syncUI();
-  }
-
-  const onPointerDown = (e) => {
-    if (e.target.closest('button, .info-tip-wrap, .info-tip-popover')) return;
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    stage.setPointerCapture?.(e.pointerId);
-    stage.classList.add('is-orbiting');
-  };
-
-  const onPointerMove = (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    state.yaw = Math.round(wrapYaw(state.yaw + dx * 0.65));
-    state.pitch = Math.round(clamp(state.pitch + dy * 0.45, -45, 55));
-    activePresetId = '';
-    syncUI();
-  };
-
-  const onPointerUp = () => {
-    dragging = false;
-    stage.classList.remove('is-orbiting');
-  };
-
-  const onKeyDown = (e) => {
-    const step = e.shiftKey ? 15 : 6;
-    let handled = true;
-    if (e.key === 'ArrowLeft') state.yaw = Math.round(wrapYaw(state.yaw - step));
-    else if (e.key === 'ArrowRight') state.yaw = Math.round(wrapYaw(state.yaw + step));
-    else if (e.key === 'ArrowUp') state.pitch = Math.round(clamp(state.pitch + step, -45, 55));
-    else if (e.key === 'ArrowDown') state.pitch = Math.round(clamp(state.pitch - step, -45, 55));
-    else handled = false;
-    if (handled) {
-      e.preventDefault();
-      activePresetId = '';
-      syncUI();
-    }
-  };
-
-  stage?.addEventListener('pointerdown', onPointerDown);
-  stage?.addEventListener('pointermove', onPointerMove);
-  stage?.addEventListener('pointerup', onPointerUp);
-  stage?.addEventListener('pointercancel', onPointerUp);
-  stage?.addEventListener('keydown', onKeyDown);
-
-  const onClick = async (e) => {
-    const presetBtn = e.target.closest('[data-block-preset]');
-    if (presetBtn) {
-      applyPreset(presetBtn.dataset.blockPreset);
-      return;
-    }
-
-    if (e.target.closest('[data-block-reset]')) {
-      applyPreset(BLOCK_POSE_PRESETS[2].id);
-      return;
-    }
-
-    if (e.target.closest('[data-block-send-canvas]')) {
-      if (typeof onSendToCanvas === 'function') {
-        const svgStr = renderBlockMannequinSvg(state, { width: 1200, height: 900, forCanvasTemplate: true });
-        const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`;
-        const presetLabel = BLOCK_POSE_PRESETS.find((p) => p.id === activePresetId)?.label;
-        const label = presetLabel || `3D体块 (${Math.round(state.yaw)}°/${Math.round(state.pitch)}°)`;
-        await onSendToCanvas(dataUrl, label);
-      }
-    }
-  };
-
-  const onInput = (e) => {
-    if (e.target === rollInput) {
-      state.chestRoll = Number(rollInput.value);
-      activePresetId = '';
-      syncUI();
-    } else if (e.target === twistInput) {
-      state.twist = Number(twistInput.value);
-      activePresetId = '';
-      syncUI();
-    } else if (e.target === pitchInput) {
-      state.pitch = Number(pitchInput.value);
-      activePresetId = '';
-      syncUI();
-    }
-  };
-
-  const onChange = (e) => {
-    if (e.target === limbsInput) {
-      state.showLimbs = limbsInput.checked;
-      syncUI();
-    } else if (e.target === xrayInput) {
-      state.showXray = xrayInput.checked;
-      syncUI();
-    }
-  };
-
-  container.addEventListener('click', onClick);
-  container.addEventListener('input', onInput);
-  container.addEventListener('change', onChange);
-
-  syncUI();
-
-  return {
-    destroy() {
-      stage?.removeEventListener('pointerdown', onPointerDown);
-      stage?.removeEventListener('pointermove', onPointerMove);
-      stage?.removeEventListener('pointerup', onPointerUp);
-      stage?.removeEventListener('pointercancel', onPointerUp);
-      stage?.removeEventListener('keydown', onKeyDown);
-      container.removeEventListener('click', onClick);
-      container.removeEventListener('input', onInput);
-      container.removeEventListener('change', onChange);
-    },
-  };
+export function mountBlockMannequinWidget(container, callbacks = {}) {
+  return mountInteractive3DShell(container, BLOCK_MANNEQUIN_WIDGET_DEF, callbacks);
 }

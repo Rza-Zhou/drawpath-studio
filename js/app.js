@@ -18,7 +18,7 @@ import {
   getTemplateSpec,
 } from './curriculum-data.js';
 import { renderLessonDiagramHTML } from './diagram-renderer.js';
-import { mountBlockMannequinWidget } from './block-mannequin-widget.js';
+import { mountLesson3DWidget } from './widgets-3d/registry.js';
 import { icon, infoTip } from './icons.js';
 import { PressureCanvasStudio } from './pressure-canvas.js';
 import {
@@ -1601,21 +1601,22 @@ class DrawPathApp {
       </section>
     `;
 
-    this._mountLessonBlockStudio(container, lesson, diagramSpec, customDiagramUrl);
+    this._mountLessonStudioDeck(container, lesson, diagramSpec, customDiagramUrl);
     this._initInfoTips(container);
     if (step === 2) {
       this._renderVideoPlayerStage(lesson.id);
     }
   }
 
-  _mountLessonBlockStudio(container, lesson, spec, customDiagramUrl) {
-    if (customDiagramUrl || spec?.interactiveMode !== 'block-studio') return;
-    const root = container.querySelector('[data-block-studio]');
+  _mountLessonStudioDeck(container, lesson, spec, customDiagramUrl) {
+    const widgetId = spec?.studioDeck?.widgetId;
+    if (customDiagramUrl || !widgetId) return;
+    const root = container.querySelector('[data-studio-deck]');
     if (!root) return;
 
     const widgetHost = root.querySelector('[data-block-widget-host]');
     if (widgetHost) {
-      this._activeBlockWidget = mountBlockMannequinWidget(widgetHost, {
+      this._activeBlockWidget = mountLesson3DWidget(widgetId, widgetHost, {
         onSendToCanvas: async (svgDataUrl, label) => {
           if (!this.studio) return;
           const tplSelect = document.getElementById('canvas-template-select');

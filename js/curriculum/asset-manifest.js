@@ -211,6 +211,12 @@ export const LESSON_DIAGRAM_MANIFEST = {
     columns: 3,
     sourceType: 'studio-ref',
     status: 'verified',
+    studioDeck: {
+      widgetId: 'core-forms',
+      widgetTabLabel: '3D 几何体',
+      widgetTabIcon: 'cube',
+      platesTabLabel: '实景对照',
+    },
     title: '方柱球三大基本体拆解',
     credit: '3D 静物参考：shisei (CC0)',
     panels: [
@@ -255,6 +261,12 @@ export const LESSON_DIAGRAM_MANIFEST = {
     columns: 3,
     sourceType: 'photo-ref',
     status: 'verified',
+    studioDeck: {
+      widgetId: 'core-perspective',
+      widgetTabLabel: '3D 透视盒',
+      widgetTabIcon: 'ruler',
+      platesTabLabel: '实景对照',
+    },
     title: '一点、两点与三点仰视透视',
     credit: '室内参考：shisei (CC0) · 建筑摄影：Dietmar Rabich (CC BY-SA 4.0)',
     panels: [
@@ -343,6 +355,12 @@ export const LESSON_DIAGRAM_MANIFEST = {
     columns: 3,
     sourceType: 'cast-and-photo-ref',
     status: 'verified',
+    studioDeck: {
+      widgetId: 'core-lighting',
+      widgetTabLabel: '3D 打光球',
+      widgetTabIcon: 'sun',
+      platesTabLabel: '光影对照',
+    },
     title: '明暗二分与经典灰阶素描',
     credit: '石膏版画：Charles Bargue (Public Domain) · 窗光参考：shisei (CC0) · 静物：Willem Claesz. Heda (Public Domain)',
     panels: [
@@ -521,13 +539,18 @@ export const LESSON_DIAGRAM_MANIFEST = {
     columns: 2,
     sourceType: 'shisei-cc0',
     status: 'verified',
-    interactiveMode: 'block-studio',
-    sketchfabModels: [
-      { id: 'box-skeleton-male', label: '盒框骨骼', uid: '235e81373e37431bb915d1ce9f6dc6ea' },
-      { id: 'planar-male-body', label: '男体切面', uid: '99b9bb630471409e940769a0c5c8cd35' },
-      { id: 'planar-female-body', label: '女体切面', uid: 'fef13ff052c94d5a8a89729128debd2a' },
-      { id: 'artist-mannequin-grid', label: '分块人偶', uid: '6a372c49bf654bb7a1393c53b0aafee6' },
-    ],
+    studioDeck: {
+      widgetId: 'figure-blocks',
+      widgetTabLabel: '3D 积木盒',
+      widgetTabIcon: 'cube',
+      platesTabLabel: '白模对照',
+      sketchfabModels: [
+        { id: 'box-skeleton-male', label: '盒框骨骼', uid: '235e81373e37431bb915d1ce9f6dc6ea' },
+        { id: 'planar-male-body', label: '男体切面', uid: '99b9bb630471409e940769a0c5c8cd35' },
+        { id: 'planar-female-body', label: '女体切面', uid: 'fef13ff052c94d5a8a89729128debd2a' },
+        { id: 'artist-mannequin-grid', label: '分块人偶', uid: '6a372c49bf654bb7a1393c53b0aafee6' },
+      ],
+    },
     title: '人体三大体块：胸腔盒与骨盆盒',
     credit: '白模对照：shisei (CC0) · 3D 积木盒：DrawPath 离线投影引擎',
     panels: [
@@ -583,6 +606,17 @@ export const LESSON_DIAGRAM_MANIFEST = {
     columns: 3,
     sourceType: 'shisei-cc0',
     status: 'verified',
+    studioDeck: {
+      widgetId: 'figure-limbs',
+      widgetTabLabel: '3D 四肢圆柱',
+      widgetTabIcon: 'cube',
+      platesTabLabel: '白模对照',
+      sketchfabModels: [
+        { id: 'planar-male-body', label: '男体切面', uid: '99b9bb630471409e940769a0c5c8cd35' },
+        { id: 'artist-mannequin-grid', label: '分块人偶', uid: '6a372c49bf654bb7a1393c53b0aafee6' },
+        { id: 'lowpoly-box-male', label: '方块男体', uid: 'e77fc5c340c044b881d0ec655d2517ad' },
+      ],
+    },
     title: '四肢圆柱截面与透视压缩',
     credit: '四肢透视白模与结构线：shisei (CC0)',
     panels: [
@@ -671,6 +705,12 @@ export const LESSON_DIAGRAM_MANIFEST = {
     columns: 3,
     sourceType: 'master-plate',
     status: 'verified',
+    studioDeck: {
+      widgetId: 'figure-foot',
+      widgetTabLabel: '3D 足部楔块',
+      widgetTabIcon: 'cube',
+      platesTabLabel: '石膏对照',
+    },
     title: '足部斜坡楔体与内外踝高度差',
     credit: '足部石膏教材：Charles Bargue Drawing Course Part I (Public Domain)',
     panels: [

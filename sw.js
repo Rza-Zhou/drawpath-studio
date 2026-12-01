@@ -1,4 +1,4 @@
-const CACHE_NAME = 'drawpath-studio-v14';
+const CACHE_NAME = 'drawpath-studio-v15';
 
 const APP_ASSETS = [
   './',
@@ -52,6 +52,12 @@ const APP_ASSETS = [
   './js/icons.js',
   './js/diagram-renderer.js',
   './js/block-mannequin-widget.js',
+  './js/widgets-3d/studio-shell.js',
+  './js/widgets-3d/core-forms-widget.js',
+  './js/widgets-3d/perspective-box-widget.js',
+  './js/widgets-3d/lighting-sphere-widget.js',
+  './js/widgets-3d/limbs-foot-widgets.js',
+  './js/widgets-3d/registry.js',
   './js/pose-3d-helper.js',
   './js/curriculum-data.js',
   './js/generators/math-3d.js',
